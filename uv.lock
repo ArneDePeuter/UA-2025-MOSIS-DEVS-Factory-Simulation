@@ -1,0 +1,19 @@
+version = 1
+revision = 1
+requires-python = ">=3.11"
+
+[[package]]
+name = "assignment5"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "pypdevs" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "pypdevs", directory = "src" }]
+
+[[package]]
+name = "pypdevs"
+version = "2.4.2"
+source = { directory = "src" }
