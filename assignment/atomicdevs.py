@@ -2,6 +2,8 @@ from pypdevs.DEVS import AtomicDEVS
 from environment import *
 import abc
 import dataclasses
+from typing import Optional
+from heapq import heappop, heapify
 
 # ============================================================================
 # IMPORTANT: PyPDEVS List Wrapping
@@ -40,20 +42,34 @@ class RouterState:
     - Routing time for the current product being dispatched
     - Any other information needed for your dispatching strategy
     """
-    # Queue statistics tracking
+    queues: dict[str, list[Product]] = dataclasses.field(default_factory=dict)  # Products waiting for each machine
+    machine_batching_type: dict[str, Optional[int]] = dataclasses.field(default_factory=dict)  # Current batch type per machine
     last_time: float = 0.0  # Time of last state change
     total_queue_area: float = 0.0  # Cumulative sum of (queue_length × time_duration)
+    average_queue_length: float = 0.0  # Time-weighted average queue length
+    dispatching_product: Optional[Product] = None  # Currently dispatching product
+
+    def __init__(self, machine_names: list[str]):
+        self.queues = {m_name: [] for m_name in machine_names}
+        self.machine_batching_type = {m_name: None for m_name in machine_names}
+
+    @property
+    def total_queue_length(self):
+        """Calculate total queue length across all machines."""
+        return sum(len(q) for q in self.queues.values())
     
-    def __init__(self, machine_names):
-        # TODO: Initialize your router state
-        pass
+    def update_average_queue_length(self, current_time):
+        """Update the time-weighted average queue length."""
+        time_diff = current_time - self.last_time
+        self.total_queue_area += self.total_queue_length * time_diff
+        self.last_time = current_time
 
 class AbstractRouter(AtomicDEVS):
     """
     Abstract base class for routers.
     
     The router takes time to dispatch products, with larger products taking longer.
-    Routing time = product.size × routing_time_per_size
+    Routing time = product.size x routing_time_per_size
     
     The Router receives products from:
     - Generator (new products entering the system)
@@ -65,26 +81,22 @@ class AbstractRouter(AtomicDEVS):
     
     You need to define appropriate input/output ports and implement the DEVS functions.
     """
-    def __init__(self, name, machine_names, routing_time_per_size=30.0):
+    def __init__(self, name: str, machine_names: list[str], routing_time_per_size: float = 30.0):
         super().__init__(name)
         
-        # Parameters
         self.machine_names = machine_names
         self.routing_time_per_size = routing_time_per_size  # Time per unit size (e.g., 30 seconds)
         
-        # TODO: Define input ports
-        # - from generator
-        # - from each machine
+        self.generator_input_port = self.addInPort("from_generator")
+        self.machine_input_ports = {m_name: self.addInPort(f"from_machine_{m_name}") for m_name in machine_names}
+
+        self.sink_output_port = self.addOutPort("to_sink")
+        self.machine_output_ports = {m_name: self.addOutPort(f"to_machine_{m_name}") for m_name in machine_names}
         
-        # TODO: Define output ports
-        # - to each machine
-        # - to sink
-        
-        # State
-        self.state = RouterState(machine_names)
+        self.state = RouterState(machine_names=machine_names)
     
     @abc.abstractmethod
-    def _selectProduct(self, waiting_products):
+    def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
         """
         Select which product to dispatch next from a list of waiting products.
         This method should be implemented by subclasses (FIFORouter, PriorityRouter).
@@ -98,7 +110,6 @@ class AbstractRouter(AtomicDEVS):
         pass
     
     def extTransition(self, inputs):
-        # TODO: Implement external transition
         # - Handle products arriving from generator or machines
         # - Update machine availability information if machines notify you
         # - Update queue statistics when queue length changes
@@ -106,18 +117,42 @@ class AbstractRouter(AtomicDEVS):
         pass
     
     def timeAdvance(self):
-        # TODO: Return routing time (product.size × routing_time_per_size) if dispatching,
+        # Return routing time (product.size × routing_time_per_size) if dispatching,
         # otherwise return inf when idle
-        pass
-    
+        if self.state.dispatching_product is not None:
+            return self.state.dispatching_product.size * self.routing_time_per_size
+        return float('inf')
+
     def outputFnc(self):
-        # TODO: Output product to appropriate machine or sink
-        pass
+        # Output product to appropriate machine or sink
+        if self.state.dispatching_product is None:
+            return {}
+        
+        product = self.state.dispatching_product
+        # Determine next step
+        if product.current_step >= len(product.recipe):
+            # Send to sink
+            output = {self.sink_output_port: [product]}
+        else:
+            # Send to appropriate machine
+            next_machine = product.recipe[product.current_step]
+            output = {self.machine_output_ports[next_machine]: [product]}
+        return output
     
     def intTransition(self):
-        # TODO: Update state after dispatching a product
+        # Update state after dispatching a product
         # - Update queue statistics when queue length changes
-        pass
+        
+        if self.state.dispatching_product is not None:
+            # Remove dispatched product from queue
+            product = self.state.dispatching_product
+            next_machine = product.recipe[product.current_step] if product.current_step < len(product.recipe) else None
+            if next_machine:
+                self.state.queues[next_machine].remove(product)
+                self.state.update_average_queue_length(self.state.last_time + self.timeAdvance())
+            self.state.dispatching_product = None
+
+        return self.state
     
     def getAverageQueueLength(self, current_time):
         """
@@ -145,22 +180,29 @@ class FIFORouter(AbstractRouter):
     def __init__(self, machine_names, routing_time_per_size=30.0):
         super().__init__("FIFORouter", machine_names, routing_time_per_size)
     
-    def _selectProduct(self, waiting_products):
-        # TODO: Implement FIFO selection (first product in the list)
-        pass
+    def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
+        if waiting_products:
+            return waiting_products[0]
+        return None
 
 
 class PriorityRouter(AbstractRouter):
     """
-    Priority Router: Dispatches larger products before smaller products.
+    PriorityRouter: Products are dispatched by priority. The priority order is:
+        Products further along in their recipe (higher current_step) get priority over newly arrived products. This ensures products already in progress complete their journey.
+        Among products at the same step, larger products have priority over smaller products.
+        Among products with the same step and size, earlier arrivals get priority.
     """
     def __init__(self, machine_names, routing_time_per_size=30.0):
         super().__init__("PriorityRouter", machine_names, routing_time_per_size)
     
-    def _selectProduct(self, waiting_products):
-        # TODO: Implement priority selection (larger products first)
-        pass
-
+    def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
+        # Implement priority selection (larger products first)
+        if waiting_products:
+            # Use a max-heap to get the largest product
+            max_heap = heapify([(-p.current_step, -p.size, p.arrival_time, p) for p in waiting_products])
+            return heappop(max_heap)[-1]  # Return the product with highest priority
+        return None
 
 # ============================================================================
 # Machine: Processes products with batch capacity and max wait time
