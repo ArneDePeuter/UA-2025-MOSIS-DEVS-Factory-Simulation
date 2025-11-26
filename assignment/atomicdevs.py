@@ -45,24 +45,21 @@ class RouterState:
     queues: dict[str, list[Product]] = dataclasses.field(default_factory=dict)  # Products waiting for each machine
     machine_batching_type: dict[str, Optional[int]] = dataclasses.field(default_factory=dict)  # Current batch type per machine
     last_time: float = 0.0  # Time of last state change
+    current_time: float = 0.0 # Current time of state change
     total_queue_area: float = 0.0  # Cumulative sum of (queue_length × time_duration)
     average_queue_length: float = 0.0  # Time-weighted average queue length
     dispatching_product: Optional[Product] = None  # Currently dispatching product
+    target_machine: Optional[str] = None  # Target machine for dispatching product if None -> sink
 
     def __init__(self, machine_names: list[str]):
         self.queues = {m_name: [] for m_name in machine_names}
+        self.queues["sink"] = []
         self.machine_batching_type = {m_name: None for m_name in machine_names}
 
     @property
     def total_queue_length(self):
         """Calculate total queue length across all machines."""
         return sum(len(q) for q in self.queues.values())
-    
-    def update_average_queue_length(self, current_time):
-        """Update the time-weighted average queue length."""
-        time_diff = current_time - self.last_time
-        self.total_queue_area += self.total_queue_length * time_diff
-        self.last_time = current_time
 
 class AbstractRouter(AtomicDEVS):
     """
@@ -89,6 +86,7 @@ class AbstractRouter(AtomicDEVS):
         
         self.generator_input_port = self.addInPort("from_generator")
         self.machine_input_ports = {m_name: self.addInPort(f"from_machine_{m_name}") for m_name in machine_names}
+        self.machine_notification_ports = {m_name: self.addInPort(f"notifications_machine_{m_name}") for m_name in machine_names}
 
         self.sink_output_port = self.addOutPort("to_sink")
         self.machine_output_ports = {m_name: self.addOutPort(f"to_machine_{m_name}") for m_name in machine_names}
@@ -114,8 +112,62 @@ class AbstractRouter(AtomicDEVS):
         # - Update machine availability information if machines notify you
         # - Update queue statistics when queue length changes
         # - Decide if you can dispatch a product
-        pass
-    
+        self.state.current_time = self.state.last_time + self.timeAdvance()
+
+        new_products: list[Product] = inputs[self.generator_input_port]
+
+        processed_products: dict[str, list[Product]] = {
+            m_name: inputs[port] for m_name, port in self.machine_input_ports.items() if port in inputs
+        }
+
+        machine_notifications = {
+            m_name: inputs[port] for m_name, port in self.machine_notification_ports.items() if port in inputs
+        }
+
+        # reset batching type if machine is empty
+        for m_name, _ in machine_notifications.items():
+            self.state.machine_batching_type[m_name] = None
+
+        # Enqueue new products to appropriate queues
+        for product in new_products:
+            next_machine = product.recipe[0]
+            self.state.queues[next_machine].append(product)
+
+        # Enqueue processed products to their next destination
+        for m_name, products in processed_products.items():
+            for product in products:
+                product.current_step += 1
+                if product.current_step >= len(product.recipe):
+                    self.state.queues["sink"].append(product)
+                else:
+                    next_machine = product.recipe[product.current_step]
+                    self.state.queues[next_machine].append(product)
+
+        # Update total queue area if queue lengths changed
+        if processed_products or new_products:
+            self.update_total_queue_area()
+
+        # Decide which product to dispatch next
+        enabled_product_types = [(k,v) for k, v in self.state.machine_batching_type.items() if v is not None]
+        selection_candidates = []
+        if len(enabled_product_types) == 0:
+            selection_candidates = [candidate for queue in self.state.queues.values() for candidate in queue]
+        else:
+            for m_name, batching_type in enabled_product_types:
+                selection_candidates.extend([p for p in self.state.queues[m_name] if p.product_type == batching_type])
+
+        candidate_product = self._selectProduct(selection_candidates)
+        if candidate_product is not None:
+            if candidate_product in self.state.queues["sink"]:
+                target_machine = None
+            else:
+                target_machine = candidate_product.recipe[candidate_product.current_step]
+                self.state.machine_batching_type[target_machine] = candidate_product.product_type
+            self.state.dispatching_product = candidate_product
+            self.state.target_machine = target_machine
+
+        return self.state
+
     def timeAdvance(self):
         # Return routing time (product.size × routing_time_per_size) if dispatching,
         # otherwise return inf when idle
@@ -129,15 +181,13 @@ class AbstractRouter(AtomicDEVS):
             return {}
         
         product = self.state.dispatching_product
-        # Determine next step
-        if product.current_step >= len(product.recipe):
-            # Send to sink
-            output = {self.sink_output_port: [product]}
-        else:
-            # Send to appropriate machine
-            next_machine = product.recipe[product.current_step]
-            output = {self.machine_output_ports[next_machine]: [product]}
-        return output
+        if self.state.target_machine is None:
+            return {self.sink_output_port: [product]}
+        return {self.machine_output_ports[self.state.target_machine]: [product]}
+    
+    @property
+    def current_time(self):
+        return self.state.last_time + self.timeAdvance()
     
     def intTransition(self):
         # Update state after dispatching a product
@@ -146,20 +196,27 @@ class AbstractRouter(AtomicDEVS):
         if self.state.dispatching_product is not None:
             # Remove dispatched product from queue
             product = self.state.dispatching_product
-            next_machine = product.recipe[product.current_step] if product.current_step < len(product.recipe) else None
-            if next_machine:
-                self.state.queues[next_machine].remove(product)
-                self.state.update_average_queue_length(self.state.last_time + self.timeAdvance())
+            if self.state.target_machine is not None:
+                self.state.queues[self.state.target_machine].remove(product)
+                self.update_total_queue_area()
+                self.state.target_machine = None
             self.state.dispatching_product = None
+
+        self.state.last_time = self.state.current_time
+        self.state.current_time = None
+        self.state.average_queue_length = self.getAverageQueueLength()
 
         return self.state
     
-    def getAverageQueueLength(self, current_time):
+    def update_total_queue_area(self):
+        current_time = self.current_time
+        last_time = self.state.last_time
+        self.state.total_queue_area += self.state.total_queue_length * (current_time - last_time)
+        self.state.last_time = current_time
+    
+    def getAverageQueueLength(self):
         """
         Calculate the time-weighted average queue length.
-        
-        Args:
-            current_time: The current simulation time
         
         Returns:
             The average queue length over the simulation period
@@ -168,10 +225,10 @@ class AbstractRouter(AtomicDEVS):
               in both extTransition and intTransition whenever the queue length changes.
               Formula: total_queue_area += queue_length * (current_time - last_time)
         """
-        if current_time > 0:
+        if (current_time := self.current_time) > 0:
             return self.state.total_queue_area / current_time
         return 0.0
-
+    
 
 class FIFORouter(AbstractRouter):
     """
