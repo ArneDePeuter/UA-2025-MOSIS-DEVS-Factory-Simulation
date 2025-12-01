@@ -3,13 +3,13 @@ from environment import *
 import abc
 import dataclasses
 from typing import Optional
-from heapq import heappop, heapify
+
 
 # ============================================================================
 # IMPORTANT: PyPDEVS List Wrapping
 # ============================================================================
 # This version of PyPDEVS requires all outputs to be wrapped in lists.
-# 
+#
 # When sending output:
 #   return {self.out_port: [value]}  # Wrap in list
 #
@@ -31,7 +31,7 @@ from heapq import heappop, heapify
 class RouterState:
     """
     State of the Router.
-    
+
     You will need to track:
     - Products waiting to be dispatched (queue/buffer)
     - Which machines are available (and their remaining capacities)
@@ -42,205 +42,270 @@ class RouterState:
     - Routing time for the current product being dispatched
     - Any other information needed for your dispatching strategy
     """
-    queues: dict[str, list[Product]] = dataclasses.field(default_factory=dict)  # Products waiting for each machine
-    machine_batching_type: dict[str, Optional[int]] = dataclasses.field(default_factory=dict)  # Current batch type per machine
-    last_time: float = 0.0  # Time of last state change
-    current_time: float = 0.0 # Current time of state change
-    total_queue_area: float = 0.0  # Cumulative sum of (queue_length × time_duration)
-    average_queue_length: float = 0.0  # Time-weighted average queue length
-    dispatching_product: Optional[Product] = None  # Currently dispatching product
-    target_machine: Optional[str] = None  # Target machine for dispatching product if None -> sink
+    queue: list = dataclasses.field(default_factory=list)
+    machine_capacities: dict = dataclasses.field(default_factory=dict)
+    machine_batching_type: dict = dataclasses.field(default_factory=dict)
+    dispatching_product: object = None
+    dispatching_to_machine: str = None
+    remaining_time: float = float('inf')
 
-    def __init__(self, machine_names: list[str]):
-        self.queues = {m_name: [] for m_name in machine_names}
-        self.queues["sink"] = []
+    # Queue statistics tracking
+    last_time: float = 0.0
+    total_queue_area: float = 0.0
+
+    def __init__(self, machine_names):
+        self.machine_capacities = {m: float('inf') for m in machine_names}
+        self.queue = []
         self.machine_batching_type = {m_name: None for m_name in machine_names}
 
-    @property
-    def total_queue_length(self):
-        """Calculate total queue length across all machines."""
-        return sum(len(q) for q in self.queues.values())
+    def __repr__(self):
+        return f"RouterState(queue={len(self.queue)}, dispatching={self.dispatching_product is not None})"
+
 
 class AbstractRouter(AtomicDEVS):
     """
     Abstract base class for routers.
-    
+
     The router takes time to dispatch products, with larger products taking longer.
     Routing time = product.size x routing_time_per_size
-    
+
     The Router receives products from:
     - Generator (new products entering the system)
     - Machines (products that have completed an operation)
-    
+
     The Router sends products to:
     - Machines (for their next operation)
     - Sink (if all operations are complete)
-    
+
     You need to define appropriate input/output ports and implement the DEVS functions.
     """
-    def __init__(self, name: str, machine_names: list[str], routing_time_per_size: float = 30.0):
-        super().__init__(name)
-        
-        self.machine_names = machine_names
-        self.routing_time_per_size = routing_time_per_size  # Time per unit size (e.g., 30 seconds)
-        
-        self.generator_input_port = self.addInPort("from_generator")
-        self.machine_input_ports = {m_name: self.addInPort(f"from_machine_{m_name}") for m_name in machine_names}
-        self.machine_notification_ports = {m_name: self.addInPort(f"notifications_machine_{m_name}") for m_name in machine_names}
 
-        self.sink_output_port = self.addOutPort("to_sink")
-        self.machine_output_ports = {m_name: self.addOutPort(f"to_machine_{m_name}") for m_name in machine_names}
-        
+    def __init__(self, name: str, machine_names: list[str], machine_capacities: dict,
+                 routing_time_per_size: float = 30.0):
+        super().__init__(name)
+
+        self.machine_names = machine_names
+        self.routing_time_per_size = routing_time_per_size
+        self.full_capacities = dict(machine_capacities)  # Store full capacities for batch type reset
+
+        # Input ports
+        self.in_product_gen = self.addInPort("in_product_gen")
+        self.in_products_machines = {}
+        self.in_capacity_machines = {}
+
+        for machine_name in machine_names:
+            self.in_products_machines[machine_name] = self.addInPort(f"in_product_{machine_name}")
+            self.in_capacity_machines[machine_name] = self.addInPort(f"in_capacity_{machine_name}")
+
+        # Output ports
+        self.out_products_machines = {}
+        for machine_name in machine_names:
+            self.out_products_machines[machine_name] = self.addOutPort(f"out_product_{machine_name}")
+        self.out_product_sink = self.addOutPort("out_product_sink")
+
+        # State
         self.state = RouterState(machine_names=machine_names)
-    
+
     @abc.abstractmethod
     def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
         """
         Select which product to dispatch next from a list of waiting products.
         This method should be implemented by subclasses (FIFORouter, PriorityRouter).
-        
+
         Args:
             waiting_products: List of products waiting for the same machine
-        
+
         Returns:
             The selected product, or None if list is empty
         """
         pass
-    
+
+    def _updateQueueStats(self, current_time):
+        """Update queue statistics tracking."""
+        time_delta = current_time - self.state.last_time
+        self.state.total_queue_area += len(self.state.queue) * time_delta
+        self.state.last_time = current_time
+
+    def _getAvailableMachinesForProduct(self, product):
+        """
+        Get list of physical machines that can process this product's current step.
+        A machine can process a product if:
+        1. Its name exactly matches the recipe step, OR
+        2. Its base name matches (e.g., "A_new" can process recipe step "A")
+        """
+        if product.current_step >= len(product.recipe):
+            return []  # no more steps
+
+        recipe_step = product.recipe[product.current_step]
+        available = []
+
+        # check which can perform this recipe
+        for machine_name in self.machine_names:
+            if machine_name.split("_")[0] == recipe_step:
+                available.append(machine_name)
+
+        return available
+
+    def _tryDispatch(self):
+        """Try to dispatch a product from the queue."""
+        if self.state.dispatching_product is not None:
+            return
+
+        machine_candidates = {m: [] for m in self.machine_names}
+
+        for product in self.state.queue:
+            if product.current_step >= len(product.recipe):
+                # goes to sink handled separetely
+                continue
+
+            available_machines = self._getAvailableMachinesForProduct(product)
+            for machine in available_machines:
+                machine_candidates[machine].append(product)
+
+        for machine_name in self.machine_names:
+            candidates = machine_candidates[machine_name]
+            if not candidates:
+                continue
+
+            remaining_capacity = self.state.machine_capacities.get(machine_name, 0)
+            batch_type = self.state.machine_batching_type.get(machine_name)
+
+            # must fit capacity and match batch type
+            valid_candidates = []
+            for p in candidates:
+                if p.size <= remaining_capacity:
+                    if batch_type is None or p.product_type == batch_type:
+                        valid_candidates.append(p)
+
+            if valid_candidates:
+                selected = self._selectProduct(valid_candidates)
+                if selected:
+                    self.state.queue.remove(selected)
+                    self.state.dispatching_product = selected
+                    self.state.dispatching_to_machine = machine_name
+                    self.state.remaining_time = selected.size * self.routing_time_per_size
+                    return
+
+        # check for products going o sink
+        sink_candidates = [p for p in self.state.queue if p.current_step >= len(p.recipe)]
+        if sink_candidates:
+            selected = self._selectProduct(sink_candidates)
+            if selected:
+                self.state.queue.remove(selected)
+                self.state.dispatching_product = selected
+                self.state.dispatching_to_machine = None
+                self.state.remaining_time = selected.size * self.routing_time_per_size
+
     def extTransition(self, inputs):
         # - Handle products arriving from generator or machines
         # - Update machine availability information if machines notify you
         # - Update queue statistics when queue length changes
         # - Decide if you can dispatch a product
-        self.state.current_time = self.state.last_time + self.timeAdvance()
+        current_time = self.state.last_time + self.elapsed
+        self._updateQueueStats(current_time)
 
-        new_products: list[Product] = inputs[self.generator_input_port]
+        if self.state.dispatching_product is not None:
+            self.state.remaining_time -= self.elapsed
 
-        processed_products: dict[str, list[Product]] = {
-            m_name: inputs[port] for m_name, port in self.machine_input_ports.items() if port in inputs
-        }
+        # capacity notifications
+        for machine_name, port in self.in_capacity_machines.items():
+            if port in inputs:
+                capacity = inputs[port][0]
 
-        machine_notifications = {
-            m_name: inputs[port] for m_name, port in self.machine_notification_ports.items() if port in inputs
-        }
+                self.state.machine_capacities[machine_name] = capacity
 
-        # reset batching type if machine is empty
-        for m_name, _ in machine_notifications.items():
-            self.state.machine_batching_type[m_name] = None
+                # Reset batch type when machine is empty (returns to full capacity)
+                full_capacity = self.full_capacities.get(machine_name, float('inf'))
+                if capacity == full_capacity:
+                    self.state.machine_batching_type[machine_name] = None
 
-        # Enqueue new products to appropriate queues
-        for product in new_products:
-            next_machine = product.recipe[0]
-            self.state.queues[next_machine].append(product)
+        # handle incoming products from generator
+        if self.in_product_gen in inputs:
+            product = inputs[self.in_product_gen][0]
+            self.state.queue.append(product)
 
-        # Enqueue processed products to their next destination
-        for m_name, products in processed_products.items():
-            for product in products:
+        # handle products returning from machines
+        for machine_name, port in self.in_products_machines.items():
+            if port in inputs:
+                product = inputs[port][0]
                 product.current_step += 1
-                if product.current_step >= len(product.recipe):
-                    self.state.queues["sink"].append(product)
-                else:
-                    next_machine = product.recipe[product.current_step]
-                    self.state.queues[next_machine].append(product)
+                self.state.queue.append(product)
 
-        # Update total queue area if queue lengths changed
-        if processed_products or new_products:
-            self.update_total_queue_area()
+        # try to dispatch if idle
+        if self.state.dispatching_product is None:
+            self._tryDispatch()
 
-        # Decide which product to dispatch next
-        enabled_product_types = [(k,v) for k, v in self.state.machine_batching_type.items() if v is not None]
-        selection_candidates = []
-        if len(enabled_product_types) == 0:
-            selection_candidates = [candidate for queue in self.state.queues.values() for candidate in queue]
-        else:
-            for m_name, batching_type in enabled_product_types:
-                selection_candidates.extend([p for p in self.state.queues[m_name] if p.product_type == batching_type])
-
-        candidate_product = self._selectProduct(selection_candidates)
-        if candidate_product is not None:
-            if candidate_product in self.state.queues["sink"]:
-                target_machine = None
-            else:
-                target_machine = candidate_product.recipe[candidate_product.current_step]
-                self.state.machine_batching_type[target_machine] = candidate_product.product_type
-            self.state.dispatching_product = candidate_product
-            self.state.target_machine = target_machine
-
+        self._updateQueueStats(current_time)
         return self.state
 
     def timeAdvance(self):
-        # Return routing time (product.size × routing_time_per_size) if dispatching,
+        # return routing time (product.size × routing_time_per_size) if dispatching,
         # otherwise return inf when idle
-        if self.state.dispatching_product is not None:
-            return self.state.dispatching_product.size * self.routing_time_per_size
-        return float('inf')
+        return self.state.remaining_time
 
     def outputFnc(self):
-        # Output product to appropriate machine or sink
-        if self.state.dispatching_product is None:
-            return {}
-        
         product = self.state.dispatching_product
-        if self.state.target_machine is None:
-            return {self.sink_output_port: [product]}
-        return {self.machine_output_ports[self.state.target_machine]: [product]}
-    
-    @property
-    def current_time(self):
-        return self.state.last_time + self.timeAdvance()
-    
+        if product.current_step >= len(product.recipe):
+            return {self.out_product_sink: [product]}
+        else:
+            machine = self.state.dispatching_to_machine
+            return {self.out_products_machines[machine]: [product]}
+
     def intTransition(self):
-        # Update state after dispatching a product
-        # - Update queue statistics when queue length changes
-        
-        if self.state.dispatching_product is not None:
-            # Remove dispatched product from queue
-            product = self.state.dispatching_product
-            if self.state.target_machine is not None:
-                self.state.queues[self.state.target_machine].remove(product)
-                self.update_total_queue_area()
-                self.state.target_machine = None
-            self.state.dispatching_product = None
+        current_time = self.state.last_time + self.timeAdvance()
+        self._updateQueueStats(current_time)
 
-        self.state.last_time = self.state.current_time
-        self.state.current_time = None
-        self.state.average_queue_length = self.getAverageQueueLength()
+        product = self.state.dispatching_product
 
+        #machine capacity and batch type update
+        if product.current_step < len(product.recipe):
+            machine = self.state.dispatching_to_machine
+            self.state.machine_capacities[machine] -= product.size
+            if self.state.machine_batching_type[machine] is None:
+                self.state.machine_batching_type[machine] = product.product_type
+
+        self.state.dispatching_product = None
+        self.state.dispatching_to_machine = None
+        self.state.remaining_time = float('inf')
+
+        # try dispatch next product
+        self._tryDispatch()
+
+        self._updateQueueStats(current_time)
         return self.state
-    
-    def update_total_queue_area(self):
-        current_time = self.current_time
-        last_time = self.state.last_time
-        self.state.total_queue_area += self.state.total_queue_length * (current_time - last_time)
-        self.state.last_time = current_time
-    
-    def getAverageQueueLength(self):
+
+    def getAverageQueueLength(self, current_time):
         """
         Calculate the time-weighted average queue length.
-        
+
+        Args:
+            current_time: The current simulation time
+
         Returns:
             The average queue length over the simulation period
-        
-        Note: You must update self.state.total_queue_area and self.state.last_time 
+
+        Note: You must update self.state.total_queue_area and self.state.last_time
               in both extTransition and intTransition whenever the queue length changes.
               Formula: total_queue_area += queue_length * (current_time - last_time)
         """
-        if (current_time := self.current_time) > 0:
-            return self.state.total_queue_area / current_time
+        time_delta = current_time - self.state.last_time
+        total_area = self.state.total_queue_area + len(self.state.queue) * time_delta
+
+        if current_time > 0:
+            return total_area / current_time
         return 0.0
-    
+
 
 class FIFORouter(AbstractRouter):
     """
     FIFO Router: Dispatches products in First-In-First-Out order.
     """
-    def __init__(self, machine_names, routing_time_per_size=30.0):
-        super().__init__("FIFORouter", machine_names, routing_time_per_size)
-    
-    def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
-        if waiting_products:
-            return waiting_products[0]
-        return None
+
+    def __init__(self, machine_names, machine_capacities, routing_time_per_size=30.0):
+        super().__init__("FIFORouter", machine_names, machine_capacities, routing_time_per_size)
+
+    def _selectProduct(self, waiting_products):
+        return waiting_products[0] if waiting_products else None
 
 
 class PriorityRouter(AbstractRouter):
@@ -250,16 +315,15 @@ class PriorityRouter(AbstractRouter):
         Among products at the same step, larger products have priority over smaller products.
         Among products with the same step and size, earlier arrivals get priority.
     """
-    def __init__(self, machine_names, routing_time_per_size=30.0):
-        super().__init__("PriorityRouter", machine_names, routing_time_per_size)
-    
-    def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
-        # Implement priority selection (larger products first)
-        if waiting_products:
-            # Use a max-heap to get the largest product
-            max_heap = heapify([(-p.current_step, -p.size, p.arrival_time, p) for p in waiting_products])
-            return heappop(max_heap)[-1]  # Return the product with highest priority
-        return None
+    def __init__(self, machine_names, machine_capacities, routing_time_per_size=30.0):
+        super().__init__("PriorityRouter", machine_names, machine_capacities, routing_time_per_size)
+
+    def _selectProduct(self, waiting_products):
+        if not waiting_products:
+            return None
+        return max(waiting_products,
+                   key=lambda p: (p.current_step, p.size, -p.arrival_time))
+
 
 # ============================================================================
 # Machine: Processes products with batch capacity and max wait time
@@ -269,37 +333,39 @@ class PriorityRouter(AbstractRouter):
 class MachineState:
     """
     State of a Machine.
-    
+
     You will need to track:
     - Products currently in the machine
     - Current mode (e.g., waiting, processing, notifying)
     - Remaining time until processing starts/completes
     """
+    products: list = dataclasses.field(default_factory=list)
+    mode: str = "idle"
+    remaining_time: float = float('inf')
+    wait_start_time: float = 0.0
+
     # Statistics tracking
-    total_processing_time: float = 0.0  # Total time spent processing
-    total_occupancy_product: float = 0.0  # Sum of (capacity_used * processing_duration)
-    num_batches: int = 0  # Number of batches processed
-    
-    def __init__(self, capacity):
-        # TODO: Initialize your machine state
-        # Note: Statistics are already initialized above
-        pass
-    
+    total_processing_time: float = 0.0
+    total_occupancy_product: float = 0.0
+    num_batches: int = 0
+
     def usedCapacity(self):
         """Calculate how much capacity is currently used."""
-        # TODO: Sum up sizes of products in the machine
-        pass
+        return sum(p.size for p in self.products)
+
+    def __repr__(self):
+        return f"MachineState(mode={self.mode}, products={len(self.products)}, used={self.usedCapacity()})"
 
 
 class Machine(AtomicDEVS):
     """
     Machine processes products in batches.
-    
+
     Parameters:
         machine_id (str): Identifier for this machine (e.g., 'A', 'B')
         capacity (int): Maximum capacity of the machine
         max_wait_duration (float): Maximum time to wait before processing a non-full batch
-    
+
     Behavior:
     - Accepts products from router (if capacity allows)
     - IMPORTANT: Can only batch products of the SAME product_type together
@@ -310,43 +376,103 @@ class Machine(AtomicDEVS):
       * All products in a batch have same type, so same processing time
     - Processes all products in batch
     - Sends processed products back to router
-    
+
     You need to define appropriate input/output ports and implement the DEVS functions.
     """
+
     def __init__(self, machine_id, capacity, max_wait_duration):
         super().__init__(f"Machine_{machine_id}")
-        
-        # Parameters
+
         self.machine_id = machine_id
         self.capacity = capacity
         self.max_wait_duration = max_wait_duration
-        
-        # State
-        self.state = MachineState(capacity)
-        
-        # TODO: Define input ports (from router)
-        
-        # TODO: Define output ports (back to router, and to notify availability)
-    
+
+        self.base_machine_id = machine_id.split("_")[0]
+        self.state = MachineState()
+
+        # Input port
+        self.in_product = self.addInPort("in_product")
+
+        # Output ports
+        self.out_product = self.addOutPort("out_product")
+        self.out_capacity = self.addOutPort("out_capacity")
+
     def extTransition(self, inputs):
-        # TODO: Implement external transition
-        # - Handle incoming products from router
-        # - Update remaining time if already waiting
-        # - Decide when to start processing
-        pass
-    
+        # remaining time update
+        if self.state.mode in ["waiting", "processing"]:
+            self.state.remaining_time -= self.elapsed
+
+        # update incoming product
+        if self.in_product in inputs:
+            product = inputs[self.in_product][0]
+
+            # validate batch type
+            if self.state.products:
+                if product.product_type != self.state.products[0].product_type:
+                    raise ValueError(
+                        f"Machine {self.machine_id}: Cannot batch product type "
+                        f"{product.product_type} with existing type {self.state.products[0].product_type}"
+                    )
+
+            self.state.products.append(product)
+
+            used_capacity = self.state.usedCapacity()
+
+            if used_capacity >= self.capacity:
+                # full capacity => start processing immediately
+                processing_time = product.processing_times.get(self.base_machine_id)
+                if processing_time is None:
+                    raise ValueError(f"Product has no processing time for machine {self.base_machine_id}")
+                self.state.mode = "processing"
+                self.state.remaining_time = processing_time
+            elif self.state.mode == "idle":
+                # first product= start waiting
+                self.state.mode = "waiting"
+                self.state.remaining_time = self.max_wait_duration
+                self.state.wait_start_time = self.elapsed
+        return self.state
+
     def timeAdvance(self):
-        # TODO: Return appropriate time based on current mode
-        pass
-    
+        return self.state.remaining_time
+
     def outputFnc(self):
-        # TODO: Output processed products or availability notifications
-        pass
-    
+        if self.state.mode == "processing":
+            return {self.out_product: self.state.products}
+        elif self.state.mode == "notifying":
+            return {self.out_capacity: [self.capacity]}
+        return {}
+
     def intTransition(self):
-        # TODO: Update state after processing or notifying. Also update statistics.
-        pass
-    
+        if self.state.mode == "waiting":
+            # max wait time expired => start processing
+            if self.state.products:
+                processing_time = self.state.products[0].processing_times.get(self.base_machine_id)
+                if processing_time is None:
+                    raise ValueError(f"Product has no processing time for machine {self.base_machine_id}")
+                self.state.mode = "processing"
+                self.state.remaining_time = processing_time
+
+        elif self.state.mode == "processing":
+            # processing complete => update statistics
+            processing_time = self.state.products[0].processing_times.get(self.base_machine_id)
+            used_capacity = self.state.usedCapacity()
+
+            self.state.total_processing_time += processing_time
+            self.state.total_occupancy_product += used_capacity * processing_time
+            self.state.num_batches += 1
+
+            # clear products and notify router
+            self.state.products = []
+            self.state.mode = "notifying"
+            self.state.remaining_time = 0.0
+
+        elif self.state.mode == "notifying":
+            # notification sent => return to idle
+            self.state.mode = "idle"
+            self.state.remaining_time = float('inf')
+
+        return self.state
+
     def getStatistics(self, simulation_time):
         """
         Get machine utilization statistics (pre-implemented for performance analysis).
@@ -356,11 +482,10 @@ class Machine(AtomicDEVS):
             utilization = self.state.total_processing_time / simulation_time
         else:
             utilization = 0.0
-        
+
         if self.state.total_processing_time > 0:
             avg_occupancy = self.state.total_occupancy_product / self.state.total_processing_time
         else:
             avg_occupancy = 0.0
-        
-        return (utilization, avg_occupancy, self.state.num_batches)
 
+        return (utilization, avg_occupancy, self.state.num_batches)
