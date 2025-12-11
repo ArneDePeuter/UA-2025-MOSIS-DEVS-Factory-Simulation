@@ -61,6 +61,7 @@ CONFIGURATIONS = {
         ]
     }
 }
+# CONFIGURATIONS = {'baseline': CONFIGURATIONS['baseline']}
 
 # The different parameters to try for max_wait_duration
 max_wait_durations = [0.0, 3.0*60, 6.0*60]  # 0, 3, 6 minutes (in seconds)
@@ -107,10 +108,13 @@ for config_name, config in CONFIGURATIONS.items():
             # Use the router's last_time which tracks the actual time
             simulation_time = sys_model.router.state.last_time
             
+            avg_utilization = 0.0
             for machine_name, machine in sys_model.machines.items():
                 utilization, avg_occupancy, num_batches = machine.getStatistics(simulation_time)
                 print(f"  Machine {machine_name}: Utilization={utilization*100:.1f}%, Avg Occupancy={avg_occupancy:.2f}, Batches={num_batches}")
-            
+                avg_utilization += utilization
+            avg_utilization /= len(sys_model.machines)
+            print(f"  Average Machine Utilization: {avg_utilization*100:.1f}%")
             # Print router queue statistics
             avg_queue_length = sys_model.router.getAverageQueueLength(simulation_time)
             print(f"  Router: Avg Queue Length={avg_queue_length:.2f}")

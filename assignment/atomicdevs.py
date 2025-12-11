@@ -53,8 +53,8 @@ class RouterState:
     last_time: float = 0.0
     total_queue_area: float = 0.0
 
-    def __init__(self, machine_names):
-        self.machine_capacities = {m: float('inf') for m in machine_names}
+    def __init__(self, machine_names, machine_capacities):
+        self.machine_capacities = dict(machine_capacities)
         self.queue = []
         self.machine_batching_type = {m_name: None for m_name in machine_names}
 
@@ -104,7 +104,7 @@ class AbstractRouter(AtomicDEVS):
         self.out_product_sink = self.addOutPort("out_product_sink")
 
         # State
-        self.state = RouterState(machine_names=machine_names)
+        self.state = RouterState(machine_names=machine_names, machine_capacities=machine_capacities)
 
     @abc.abstractmethod
     def _selectProduct(self, waiting_products: list[Product]) -> Optional[Product]:
@@ -408,10 +408,12 @@ class Machine(AtomicDEVS):
 
             # validate batch type
             if self.state.products:
-                if product.product_type != self.state.products[0].product_type:
+                cur_batch_type = self.state.products[0].product_type
+                product_type = product.product_type
+                if product_type != cur_batch_type:
                     raise ValueError(
                         f"Machine {self.machine_id}: Cannot batch product type "
-                        f"{product.product_type} with existing type {self.state.products[0].product_type}"
+                        f"{product_type}, current batch type {cur_batch_type}"
                     )
 
             self.state.products.append(product)
@@ -419,12 +421,9 @@ class Machine(AtomicDEVS):
             used_capacity = self.state.usedCapacity()
 
             if used_capacity >= self.capacity:
-                # full capacity => start processing immediately
-                processing_time = product.processing_times.get(self.base_machine_id)
-                if processing_time is None:
-                    raise ValueError(f"Product has no processing time for machine {self.base_machine_id}")
-                self.state.mode = "processing"
-                self.state.remaining_time = processing_time
+                # full capacity => start processing
+                self.state.mode = "start_processing_full_capacity"
+                self.state.remaining_time = 0
             elif self.state.mode == "idle":
                 # first product= start waiting
                 self.state.mode = "waiting"
@@ -436,21 +435,26 @@ class Machine(AtomicDEVS):
         return self.state.remaining_time
 
     def outputFnc(self):
+        if self.state.mode.startswith("start_processing"):
+            return {self.out_capacity: [0]} # notify router not available
         if self.state.mode == "processing":
             return {self.out_product: self.state.products}
         elif self.state.mode == "notifying":
-            return {self.out_capacity: [self.capacity]}
+            return {self.out_capacity: [self.capacity]} # notify router available
         return {}
 
     def intTransition(self):
         if self.state.mode == "waiting":
             # max wait time expired => start processing
-            if self.state.products:
-                processing_time = self.state.products[0].processing_times.get(self.base_machine_id)
-                if processing_time is None:
-                    raise ValueError(f"Product has no processing time for machine {self.base_machine_id}")
-                self.state.mode = "processing"
-                self.state.remaining_time = processing_time
+            self.state.mode = "start_processing_max_wait_expired"
+            self.state.remaining_time = 0
+
+        elif self.state.mode.startswith("start_processing"):
+            processing_time = self.state.products[0].processing_times.get(self.base_machine_id)
+            if processing_time is None:
+                raise ValueError(f"Product has no processing time for machine {self.base_machine_id}")
+            self.state.mode = "processing"
+            self.state.remaining_time = processing_time
 
         elif self.state.mode == "processing":
             # processing complete => update statistics

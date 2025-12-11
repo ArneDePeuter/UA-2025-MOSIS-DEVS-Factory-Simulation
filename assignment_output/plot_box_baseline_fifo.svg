@@ -102,30 +102,30 @@
 </g>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb(148,   0, 211)' fill-opacity = '0.250000' points = '244.38,681.50 399.46,681.50 399.46,385.73 244.38,385.73 '/>
+		<polygon fill = 'rgb(148,   0, 211)' fill-opacity = '0.250000' points = '244.38,664.00 399.46,664.00 399.46,326.66 244.38,326.66 '/>
 	</g>
-	<path stroke='black'  d='M244.38,681.50 L399.46,681.50 L399.46,385.73 L244.38,385.73 L244.38,681.50 Z  '/>	<path stroke='black'  d='M244.38,529.00 L399.46,529.00 M321.92,839.86 L321.92,681.50 M321.92,385.73 L321.92,230.29 M312.92,230.29 L330.92,230.29
-		M312.92,839.86 L330.92,839.86  '/></g>
+	<path stroke='black'  d='M244.38,664.00 L399.46,664.00 L399.46,326.66 L244.38,326.66 L244.38,664.00 Z  '/>	<path stroke='black'  d='M244.38,493.74 L399.46,493.74 M321.92,839.26 L321.92,664.00 M321.92,326.66 L321.92,156.13 M312.92,156.13 L330.92,156.13
+		M312.92,839.26 L330.92,839.26  '/></g>
 	</g>
 	<g id="gnuplot_plot_2" ><title>3</title>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 </g>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb(  0, 158, 115)' fill-opacity = '0.250000' points = '554.53,664.00 709.61,664.00 709.61,330.82 554.53,330.82 '/>
+		<polygon fill = 'rgb(  0, 158, 115)' fill-opacity = '0.250000' points = '554.53,663.31 709.61,663.31 709.61,329.91 554.53,329.91 '/>
 	</g>
-	<path stroke='black'  d='M554.53,664.00 L709.61,664.00 L709.61,330.82 L554.53,330.82 L554.53,664.00 Z  '/>	<path stroke='black'  d='M554.53,493.34 L709.61,493.34 M632.07,839.66 L632.07,664.00 M632.07,330.82 L632.07,157.99 M623.07,157.99 L641.07,157.99
-		M623.07,839.66 L641.07,839.66  '/></g>
+	<path stroke='black'  d='M554.53,663.31 L709.61,663.31 L709.61,329.91 L554.53,329.91 L554.53,663.31 Z  '/>	<path stroke='black'  d='M554.53,493.19 L709.61,493.19 M632.07,839.26 L632.07,663.31 M632.07,329.91 L632.07,158.28 M623.07,158.28 L641.07,158.28
+		M623.07,839.26 L641.07,839.26  '/></g>
 	</g>
 	<g id="gnuplot_plot_3" ><title>6</title>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 </g>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb( 86, 180, 233)' fill-opacity = '0.250000' points = '864.67,644.44 1019.75,644.44 1019.75,279.38 864.67,279.38 '/>
+		<polygon fill = 'rgb( 86, 180, 233)' fill-opacity = '0.250000' points = '864.67,644.28 1019.75,644.28 1019.75,276.82 864.67,276.82 '/>
 	</g>
-	<path stroke='black'  d='M864.67,644.44 L1019.75,644.44 L1019.75,279.38 L864.67,279.38 L864.67,644.44 Z  '/>	<path stroke='black'  d='M864.67,457.61 L1019.75,457.61 M942.21,839.47 L942.21,644.44 M942.21,279.38 L942.21,88.79 M933.21,88.79 L951.21,88.79
-		M933.21,839.47 L951.21,839.47  '/></g>
+	<path stroke='black'  d='M864.67,644.28 L1019.75,644.28 L1019.75,276.82 L864.67,276.82 L864.67,644.28 Z  '/>	<path stroke='black'  d='M864.67,455.93 L1019.75,455.93 M942.21,839.26 L942.21,644.28 M942.21,276.82 L942.21,86.12 M933.21,86.12 L951.21,86.12
+		M933.21,839.26 L951.21,839.26  '/></g>
 	</g>
 <g fill="none" color="white" stroke="black" stroke-width="2.00" stroke-linecap="butt" stroke-linejoin="miter">
 </g>

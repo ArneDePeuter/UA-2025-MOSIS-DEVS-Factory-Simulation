@@ -44,6 +44,9 @@ class GeneratorState:
         # State of our random number generator
         self.random = random.Random(seed)
 
+    def __repr__(self):
+        return f"GeneratorState(time={self.current_time}, remaining={self.remaining}, next_product={self.next_product})"
+
 class Generator(AtomicDEVS):
     """
     Generator creates products at pseudo-random time intervals (infinitely).
@@ -105,6 +108,9 @@ class SinkState:
         self.products = []
         self.current_time = 0.0
         self.target_num = target_num  # Number of finished products needed to terminate
+    
+    def __repr__(self):
+        return f"SinkState(time={self.current_time}, received={len(self.products)})"
 
 class Sink(AtomicDEVS):
     """
