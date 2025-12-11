@@ -1,0 +1,114 @@
+Run simulation: config=baseline, strategy=fifo, max_wait=0.0min
+  Machine A: Utilization=90.7%, Avg Occupancy=2.39, Batches=704
+  Machine B: Utilization=91.3%, Avg Occupancy=2.00, Batches=992
+  Router: Avg Queue Length=1070.05
+Run simulation: config=baseline, strategy=fifo, max_wait=3.0min
+  Machine A: Utilization=83.7%, Avg Occupancy=2.39, Batches=701
+  Machine B: Utilization=91.4%, Avg Occupancy=2.00, Batches=1071
+  Router: Avg Queue Length=1209.16
+Run simulation: config=baseline, strategy=fifo, max_wait=6.0min
+  Machine A: Utilization=77.7%, Avg Occupancy=2.39, Batches=699
+  Machine B: Utilization=91.3%, Avg Occupancy=2.00, Batches=1147
+  Router: Avg Queue Length=1346.59
+Run simulation: config=baseline, strategy=priority, max_wait=0.0min
+  Machine A: Utilization=90.7%, Avg Occupancy=2.01, Batches=500
+  Machine B: Utilization=88.5%, Avg Occupancy=2.00, Batches=750
+  Router: Avg Queue Length=1110.73
+Run simulation: config=baseline, strategy=priority, max_wait=3.0min
+  Machine A: Utilization=79.9%, Avg Occupancy=2.01, Batches=500
+  Machine B: Utilization=90.7%, Avg Occupancy=2.00, Batches=873
+  Router: Avg Queue Length=1296.58
+Run simulation: config=baseline, strategy=priority, max_wait=6.0min
+  Machine A: Utilization=71.4%, Avg Occupancy=2.01, Batches=500
+  Machine B: Utilization=92.5%, Avg Occupancy=2.00, Batches=997
+  Router: Avg Queue Length=1483.63
+Run simulation: config=add-new-machines, strategy=fifo, max_wait=0.0min
+  Machine A: Utilization=89.9%, Avg Occupancy=2.32, Batches=278
+  Machine B: Utilization=74.5%, Avg Occupancy=1.85, Batches=341
+  Machine A_new: Utilization=88.7%, Avg Occupancy=2.34, Batches=276
+  Machine B_new: Utilization=65.2%, Avg Occupancy=1.89, Batches=298
+  Router: Avg Queue Length=204.37
+Run simulation: config=add-new-machines, strategy=fifo, max_wait=3.0min
+  Machine A: Utilization=82.3%, Avg Occupancy=2.32, Batches=274
+  Machine B: Utilization=71.8%, Avg Occupancy=1.85, Batches=355
+  Machine A_new: Utilization=82.0%, Avg Occupancy=2.34, Batches=275
+  Machine B_new: Utilization=66.1%, Avg Occupancy=1.89, Batches=323
+  Router: Avg Queue Length=262.29
+Run simulation: config=add-new-machines, strategy=fifo, max_wait=6.0min
+  Machine A: Utilization=75.8%, Avg Occupancy=2.34, Batches=282
+  Machine B: Utilization=71.3%, Avg Occupancy=1.90, Batches=387
+  Machine A_new: Utilization=75.6%, Avg Occupancy=2.32, Batches=280
+  Machine B_new: Utilization=62.9%, Avg Occupancy=1.91, Batches=341
+  Router: Avg Queue Length=333.31
+Run simulation: config=add-new-machines, strategy=priority, max_wait=0.0min
+  Machine A: Utilization=90.3%, Avg Occupancy=2.06, Batches=253
+  Machine B: Utilization=65.3%, Avg Occupancy=1.97, Batches=281
+  Machine A_new: Utilization=89.9%, Avg Occupancy=2.07, Batches=253
+  Machine B_new: Utilization=52.1%, Avg Occupancy=1.96, Batches=224
+  Router: Avg Queue Length=384.65
+Run simulation: config=add-new-machines, strategy=priority, max_wait=3.0min
+  Machine A: Utilization=79.5%, Avg Occupancy=2.01, Batches=250
+  Machine B: Utilization=63.5%, Avg Occupancy=2.01, Batches=307
+  Machine A_new: Utilization=79.5%, Avg Occupancy=2.01, Batches=250
+  Machine B_new: Utilization=48.6%, Avg Occupancy=2.01, Batches=235
+  Router: Avg Queue Length=517.40
+Run simulation: config=add-new-machines, strategy=priority, max_wait=6.0min
+  Machine A: Utilization=71.1%, Avg Occupancy=2.01, Batches=251
+  Machine B: Utilization=64.0%, Avg Occupancy=2.01, Batches=347
+  Machine A_new: Utilization=71.0%, Avg Occupancy=2.00, Batches=250
+  Machine B_new: Utilization=48.9%, Avg Occupancy=2.00, Batches=265
+  Router: Avg Queue Length=616.90
+Run simulation: config=double-capacity, strategy=fifo, max_wait=0.0min
+  Machine A: Utilization=77.1%, Avg Occupancy=5.51, Batches=637
+  Machine B: Utilization=77.1%, Avg Occupancy=3.22, Batches=886
+  Router: Avg Queue Length=7.10
+Run simulation: config=double-capacity, strategy=fifo, max_wait=3.0min
+  Machine A: Utilization=73.7%, Avg Occupancy=5.69, Batches=670
+  Machine B: Utilization=73.5%, Avg Occupancy=3.37, Batches=923
+  Router: Avg Queue Length=7.98
+Run simulation: config=double-capacity, strategy=fifo, max_wait=6.0min
+  Machine A: Utilization=73.0%, Avg Occupancy=5.74, Batches=707
+  Machine B: Utilization=71.1%, Avg Occupancy=3.48, Batches=946
+  Router: Avg Queue Length=8.78
+Run simulation: config=double-capacity, strategy=priority, max_wait=0.0min
+  Machine A: Utilization=84.5%, Avg Occupancy=4.86, Batches=502
+  Machine B: Utilization=82.4%, Avg Occupancy=2.97, Batches=711
+  Router: Avg Queue Length=20.62
+Run simulation: config=double-capacity, strategy=priority, max_wait=3.0min
+  Machine A: Utilization=78.8%, Avg Occupancy=4.99, Batches=502
+  Machine B: Utilization=76.6%, Avg Occupancy=2.92, Batches=707
+  Router: Avg Queue Length=63.30
+Run simulation: config=double-capacity, strategy=priority, max_wait=6.0min
+  Machine A: Utilization=76.4%, Avg Occupancy=4.92, Batches=541
+  Machine B: Utilization=73.3%, Avg Occupancy=3.21, Batches=748
+  Router: Avg Queue Length=155.18
+Run simulation: config=double-speed, strategy=fifo, max_wait=0.0min
+  Machine A: Utilization=82.8%, Avg Occupancy=2.32, Batches=535
+  Machine B: Utilization=70.2%, Avg Occupancy=1.84, Batches=670
+  Router: Avg Queue Length=253.76
+Run simulation: config=double-speed, strategy=fifo, max_wait=3.0min
+  Machine A: Utilization=70.8%, Avg Occupancy=2.32, Batches=553
+  Machine B: Utilization=67.9%, Avg Occupancy=1.89, Batches=773
+  Router: Avg Queue Length=387.80
+Run simulation: config=double-speed, strategy=fifo, max_wait=6.0min
+  Machine A: Utilization=62.0%, Avg Occupancy=2.32, Batches=556
+  Machine B: Utilization=64.9%, Avg Occupancy=1.90, Batches=845
+  Router: Avg Queue Length=515.74
+Run simulation: config=double-speed, strategy=priority, max_wait=0.0min
+  Machine A: Utilization=83.2%, Avg Occupancy=2.00, Batches=500
+  Machine B: Utilization=55.7%, Avg Occupancy=2.00, Batches=515
+  Router: Avg Queue Length=487.19
+Run simulation: config=double-speed, strategy=priority, max_wait=3.0min
+  Machine A: Utilization=66.7%, Avg Occupancy=2.00, Batches=500
+  Machine B: Utilization=55.4%, Avg Occupancy=2.00, Batches=639
+  Router: Avg Queue Length=677.56
+Run simulation: config=double-speed, strategy=priority, max_wait=6.0min
+  Machine A: Utilization=55.8%, Avg Occupancy=2.00, Batches=500
+  Machine B: Utilization=54.7%, Avg Occupancy=2.00, Batches=754
+  Router: Avg Queue Length=853.97
+
+================================================================================
+Results saved to assignment_output/
+To generate plots, run:
+  cd assignment_output && gnuplot plot.gnuplot
+================================================================================
