@@ -174,9 +174,9 @@
 		<polygon fill = 'rgb(148,   0, 211)' points = '106.08,806.40 108.28,806.40 108.28,803.49 106.08,803.49 '/>
 	</g>
 	<path stroke='rgb(148,   0, 211)'  d='M106.08,806.40 L106.08,803.50 L108.27,803.50 L108.27,806.40 L106.08,806.40 Z  '/>	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb(148,   0, 211)' points = '108.27,806.40 110.47,806.40 110.47,774.25 108.27,774.25 '/>
+		<polygon fill = 'rgb(148,   0, 211)' points = '108.27,806.40 110.47,806.40 110.47,772.60 108.27,772.60 '/>
 	</g>
-	<path stroke='rgb(148,   0, 211)'  d='M108.27,806.40 L108.27,774.26 L110.46,774.26 L110.46,806.40 L108.27,806.40 Z  '/>	<g stroke='none' shape-rendering='crispEdges'>
+	<path stroke='rgb(148,   0, 211)'  d='M108.27,806.40 L108.27,772.61 L110.46,772.61 L110.46,806.40 L108.27,806.40 Z  '/>	<g stroke='none' shape-rendering='crispEdges'>
 		<polygon fill = 'rgb(148,   0, 211)' points = '110.46,806.40 112.65,806.40 112.65,800.78 110.46,800.78 '/>
 	</g>
 	<path stroke='rgb(148,   0, 211)'  d='M110.46,806.40 L110.46,800.79 L112.64,800.79 L112.64,806.40 L110.46,806.40 Z  '/>	<g stroke='none' shape-rendering='crispEdges'>

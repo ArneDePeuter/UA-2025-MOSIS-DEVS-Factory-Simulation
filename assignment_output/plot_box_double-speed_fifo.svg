@@ -112,9 +112,9 @@
 </g>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb(148,   0, 211)' fill-opacity = '0.250000' points = '237.19,722.09 393.47,722.09 393.47,469.07 237.19,469.07 '/>
+		<polygon fill = 'rgb(148,   0, 211)' fill-opacity = '0.250000' points = '237.19,697.43 393.47,697.43 393.47,399.53 237.19,399.53 '/>
 	</g>
-	<path stroke='black'  d='M237.19,722.09 L393.47,722.09 L393.47,469.07 L237.19,469.07 L237.19,722.09 Z  '/>	<path stroke='black'  d='M237.19,590.07 L393.47,590.07 M315.33,839.38 L315.33,722.09 M315.33,469.07 L315.33,368.50 M306.33,368.50 L324.33,368.50
+	<path stroke='black'  d='M237.19,697.43 L393.47,697.43 L393.47,399.53 L237.19,399.53 L237.19,697.43 Z  '/>	<path stroke='black'  d='M237.19,550.51 L393.47,550.51 M315.33,839.38 L315.33,697.43 M315.33,399.53 L315.33,250.85 M306.33,250.85 L324.33,250.85
 		M306.33,839.38 L324.33,839.38  '/></g>
 	</g>
 	<g id="gnuplot_plot_2" ><title>3</title>
@@ -132,9 +132,9 @@
 </g>
 <g fill="none" color="black" stroke="currentColor" stroke-width="1.00" stroke-linecap="butt" stroke-linejoin="miter">
 	<g stroke='none' shape-rendering='crispEdges'>
-		<polygon fill = 'rgb( 86, 180, 233)' fill-opacity = '0.250000' points = '862.28,636.19 1018.56,636.19 1018.56,223.74 862.28,223.74 '/>
+		<polygon fill = 'rgb( 86, 180, 233)' fill-opacity = '0.250000' points = '862.28,636.28 1018.56,636.28 1018.56,221.39 862.28,221.39 '/>
 	</g>
-	<path stroke='black'  d='M862.28,636.19 L1018.56,636.19 L1018.56,223.74 L862.28,223.74 L862.28,636.19 Z  '/>	<path stroke='black'  d='M862.28,433.87 L1018.56,433.87 M940.42,836.23 L940.42,636.19 M940.42,223.74 L940.42,63.25 M931.42,63.25 L949.42,63.25
+	<path stroke='black'  d='M862.28,636.28 L1018.56,636.28 L1018.56,221.39 L862.28,221.39 L862.28,636.28 Z  '/>	<path stroke='black'  d='M862.28,433.87 L1018.56,433.87 M940.42,836.23 L940.42,636.28 M940.42,221.39 L940.42,62.06 M931.42,62.06 L949.42,62.06
 		M931.42,836.23 L949.42,836.23  '/></g>
 	</g>
 <g fill="none" color="white" stroke="black" stroke-width="2.00" stroke-linecap="butt" stroke-linejoin="miter">

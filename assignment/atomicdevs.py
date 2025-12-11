@@ -47,6 +47,7 @@ class RouterState:
     machine_batching_type: dict = dataclasses.field(default_factory=dict)
     dispatching_product: object = None
     dispatching_to_machine: str = None
+    dispatch: bool = False
     remaining_time: float = float('inf')
 
     # Queue statistics tracking
@@ -146,11 +147,7 @@ class AbstractRouter(AtomicDEVS):
 
         return available
 
-    def _tryDispatch(self):
-        """Try to dispatch a product from the queue."""
-        if self.state.dispatching_product is not None:
-            return
-
+    def get_dispatch_candidate(self):
         machine_candidates = {m: [] for m in self.machine_names}
 
         for product in self.state.queue:
@@ -179,33 +176,37 @@ class AbstractRouter(AtomicDEVS):
 
             if valid_candidates:
                 selected = self._selectProduct(valid_candidates)
-                if selected:
-                    self.state.queue.remove(selected)
-                    self.state.dispatching_product = selected
-                    self.state.dispatching_to_machine = machine_name
-                    self.state.remaining_time = selected.size * self.routing_time_per_size
-                    return
+                return selected, machine_name
 
         # check for products going o sink
         sink_candidates = [p for p in self.state.queue if p.current_step >= len(p.recipe)]
         if sink_candidates:
             selected = self._selectProduct(sink_candidates)
-            if selected:
-                self.state.queue.remove(selected)
-                self.state.dispatching_product = selected
-                self.state.dispatching_to_machine = None
-                self.state.remaining_time = selected.size * self.routing_time_per_size
+            return selected, None
+        return None, None
+    
+    def try_dispatch(self):
+        """Attempt to find a product to dispatch."""
+        if self.state.dispatching_product is not None:
+            return  # already dispatching
+
+        self.state.dispatching_product, self.state.dispatching_to_machine = self.get_dispatch_candidate()
+        if self.state.dispatching_product is not None:
+            product = self.state.dispatching_product
+            self.state.remaining_time = product.size * self.routing_time_per_size
+            self.state.dispatch = False
+        else:
+            self.state.remaining_time = float('inf')
 
     def extTransition(self, inputs):
         # - Handle products arriving from generator or machines
         # - Update machine availability information if machines notify you
         # - Update queue statistics when queue length changes
         # - Decide if you can dispatch a product
-        current_time = self.state.last_time + self.elapsed
-        self._updateQueueStats(current_time)
-
         if self.state.dispatching_product is not None:
             self.state.remaining_time -= self.elapsed
+
+        queue_length_before = len(self.state.queue)
 
         # capacity notifications
         for machine_name, port in self.in_capacity_machines.items():
@@ -219,6 +220,11 @@ class AbstractRouter(AtomicDEVS):
                 if capacity == full_capacity:
                     self.state.machine_batching_type[machine_name] = None
 
+                # Router was dispatching to this machine, but now processing has started
+                if capacity == 0 and self.state.dispatching_to_machine == machine_name:
+                    self.state.dispatching_to_machine = None
+                    self.state.dispatching_product = None
+
         # handle incoming products from generator
         if self.in_product_gen in inputs:
             product = inputs[self.in_product_gen][0]
@@ -231,47 +237,57 @@ class AbstractRouter(AtomicDEVS):
                 product.current_step += 1
                 self.state.queue.append(product)
 
-        # try to dispatch if idle
-        if self.state.dispatching_product is None:
-            self._tryDispatch()
+        self.try_dispatch()
 
-        self._updateQueueStats(current_time)
+        if len(self.state.queue) != queue_length_before:
+            current_time = self.state.last_time + self.elapsed
+            self._updateQueueStats(current_time)
+
         return self.state
 
     def timeAdvance(self):
-        # return routing time (product.size × routing_time_per_size) if dispatching,
-        # otherwise return inf when idle
         return self.state.remaining_time
 
     def outputFnc(self):
         product = self.state.dispatching_product
-        if product.current_step >= len(product.recipe):
+        machine = self.state.dispatching_to_machine
+
+        if product is None:
+            return {}
+        if not self.state.dispatch:
+            return {}
+        
+        if machine is None:
             return {self.out_product_sink: [product]}
         else:
             machine = self.state.dispatching_to_machine
             return {self.out_products_machines[machine]: [product]}
 
     def intTransition(self):
-        current_time = self.state.last_time + self.timeAdvance()
-        self._updateQueueStats(current_time)
-
-        product = self.state.dispatching_product
-
-        #machine capacity and batch type update
-        if product.current_step < len(product.recipe):
+        if self.state.dispatch is False:
+            # we just finished waiting for dispatch time
+            self.state.dispatch = True
+            product = self.state.dispatching_product
             machine = self.state.dispatching_to_machine
-            self.state.machine_capacities[machine] -= product.size
-            if self.state.machine_batching_type[machine] is None:
-                self.state.machine_batching_type[machine] = product.product_type
 
-        self.state.dispatching_product = None
-        self.state.dispatching_to_machine = None
-        self.state.remaining_time = float('inf')
+            # remove from queue and update queue stats
+            self.state.queue.remove(product)
+            current_time = self.state.last_time + self.timeAdvance()
+            self._updateQueueStats(current_time)
 
-        # try dispatch next product
-        self._tryDispatch()
+            # if not going to sink update capacity and type if needed
+            if machine is not None:
+                self.state.machine_capacities[machine] -= product.size
+                if self.state.machine_batching_type[machine] is None:
+                    self.state.machine_batching_type[machine] = product.product_type
 
-        self._updateQueueStats(current_time)
+            self.state.remaining_time = 0.0
+        else:
+            # dispatch was done, try next one
+            self.state.dispatching_product = None
+            self.state.dispatching_to_machine = None
+            self.try_dispatch()
+
         return self.state
 
     def getAverageQueueLength(self, current_time):
