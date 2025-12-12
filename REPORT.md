@@ -158,7 +158,13 @@ Here we
 
 ## Coupled Model
 
-Finally we have a coupled model that connects the different atomic models together.
+Finally we have a coupled model that connects the different atomic models together:
+* Generator's `out_product` to Router's `in_product_gen`.
+* For each Machine: 
+  * Router's `out_products_machines[machine_id]` to Machine's `in_product`
+  * Machine's `out_product` to Router's `in_products_machines[machine_id]`
+  * Machine's `out_capacity` to Router's `in_capacity_machines[machine_id]`
+* Router's `out_product_sink` to Sink's `in_product`
 
 # Performance analysis
 
