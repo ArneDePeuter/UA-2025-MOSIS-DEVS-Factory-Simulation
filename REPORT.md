@@ -334,6 +334,46 @@ What we see:
 - Flow times are lower the higher `#products` is, indicating that faster processing helps more with larger workloads.
 ```
 
+## Under which (combinations of) parameter values the (avg/min/max) duration that products spend in the system is minimized?
+| Configuration    | Strategy | Max Wait | Min Flow Time | Max Flow Time | Avg Flow Time |
+|------------------|----------|----------|---------------|---------------|---------------|
+| baseline         | fifo     | 0        | 47.33         | 10519.26      | 5258.09       |
+| baseline         | fifo     | 3        | 47.83         | 10412.86      | 5253.22       |
+| baseline         | fifo     | 6        | 47.83         | 11511.33      | 5800.48       |
+| baseline         | priority | 0        | 35.52         | 5181.45       | 2654.58       |
+| baseline         | priority | 3        | 36.33         | 6678.45       | 3406.08       |
+| baseline         | priority | 6        | 39.33         | 8175.45       | 4157.58       |
+| double_capacity  | fifo     | 0        | 47.33         | 10516.76      | 5256.76       |
+| double_capacity  | fifo     | 3        | 40.33         | 184.16        | 108.77        |
+| double_capacity  | fifo     | 6        | 45.45         | 205.98        | 117.46        |
+| double_capacity  | priority | 0        | 35.52         | 5181.45       | 2654.58       |
+| double_capacity  | priority | 3        | 9.52          | 10216.66      | 602.97        |
+| double_capacity  | priority | 6        | 22.91         | 10737.37      | 631.11        |
+| double_speed     | fifo     | 0        | 15.33         | 3001.32       | 1494.82       |
+| double_speed     | fifo     | 3        | 25.83         | 2940.27       | 1572.00       |
+| double_speed     | fifo     | 6        | 31.33         | 3959.16       | 2084.54       |
+| double_speed     | priority | 0        | 4.81          | 316.32        | 161.89        |
+| double_speed     | priority | 3        | 18.33         | 1681.58       | 899.35        |
+| double_speed     | priority | 6        | 30.83         | 3128.99       | 1623.18       |
+
+The average flow time is minimized under the following combination:
+- **Configuration**: double-capacity
+- **Strategy**: fifo
+- **Max Wait**: 3 minutes
+- **Average Flow Time**: 108.77 minutes
+
+The minimum flow time is minimized under the following combination:
+- **Configuration**: double-speed
+- **Strategy**: priority
+- **Max Wait**: 0 minutes
+- **Minimum Flow Time**: 4.81 minutes
+
+The maximum flow time is minimized under the following combination:
+- **Configuration**: double-capacity
+- **Strategy**: fifo
+- **Max Wait**: 3 minutes
+- **Maximum Flow Time**: 184.15 minutes
+
 ## Final answer
 
 After analysing the different configurations, we can conclude the following:
