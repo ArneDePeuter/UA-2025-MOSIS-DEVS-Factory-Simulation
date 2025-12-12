@@ -343,6 +343,12 @@ What we see:
 | baseline         | priority | 0        | 35.52         | 5181.45       | 2654.58       |
 | baseline         | priority | 3        | 36.33         | 6678.45       | 3406.08       |
 | baseline         | priority | 6        | 39.33         | 8175.45       | 4157.58       |
+| add-new-machines | fifo     | 0        | 24.05         | 2598.66       | 1306.64       |
+| add-new-machines | fifo     | 3        | 28.02         | 1911.30       | 1075.45       |
+| add-new-machines | fifo     | 6        | 34.02         | 2449.55       | 1333.70       |
+| add-new-machines | priority | 0        | 2.58          | 5014.58       | 320.96        |
+| add-new-machines | priority | 3        | 28.02         | 470.90        | 301.53        |
+| add-new-machines | priority | 6        | 34.02         | 1218.36       | 673.37        |
 | double_capacity  | fifo     | 0        | 47.33         | 10516.76      | 5256.76       |
 | double_capacity  | fifo     | 3        | 40.33         | 184.16        | 108.77        |
 | double_capacity  | fifo     | 6        | 45.45         | 205.98        | 117.46        |
@@ -363,16 +369,16 @@ The average flow time is minimized under the following combination:
 - **Average Flow Time**: 108.77 minutes
 
 The minimum flow time is minimized under the following combination:
-- **Configuration**: double-speed
+- **Configuration**: add-new-machines
 - **Strategy**: priority
 - **Max Wait**: 0 minutes
-- **Minimum Flow Time**: 4.81 minutes
+- **Minimum Flow Time**: 2.58 minutes
 
 The maximum flow time is minimized under the following combination:
 - **Configuration**: double-capacity
 - **Strategy**: fifo
 - **Max Wait**: 3 minutes
-- **Maximum Flow Time**: 184.15 minutes
+- **Maximum Flow Time**: 184.16 minutes
 
 ## Final answer
 
