@@ -383,11 +383,11 @@ The maximum flow time is minimized under the following combination:
 ## Final answer
 
 After analysing the different configurations, we can conclude the following:
-- Buying new machines provides the most significant improvement in system performance, reducing flow times and queue lengths.
-- Upgrading existing machines to handle larger batches also improves processing efficiency.
-- Upgrading machines to process faster helps, especially with larger workloads.
+- Buying new machines provides significant improvements in system performance, reducing flow times (e.g., avg down to 301 min with priority) and queue lengths (e.g., 252-628 vs. baseline 1117-1494).
+- Upgrading existing machines to handle larger batches (double-capacity) offers the lowest overall avg (108 min) and max (184 min) flow times, especially with FIFO and max_wait=3.
+- Upgrading machines to process faster (double-speed) helps with variability and min flow times (down to 4.81 min), especially for larger workloads, but avg times are higher (161-2084 min) than other upgrades.
 
-So now we know that each improvement helps, we don't have to filter out insignificant options for our final recommendation.
+Each improvement helps, but double-capacity stands out for minimizing avg and max flow times, while add-new-machines excels in min flow time and queue reduction, which may suggest better scalability for parallel workloads.
 
 To determine which option is best to scale we need to know the investment cost of each option. Once we have that we can calculate the cost-benefit ratio for each option and choose the one with the best ratio as our final recommendation.
 
