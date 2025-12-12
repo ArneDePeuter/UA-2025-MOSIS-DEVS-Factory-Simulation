@@ -347,4 +347,4 @@ To determine which option is best to scale we need to know the investment cost o
 
 We saw that in all plots the priority strategy outperforms FIFO. Therefore, we recommend implementing the priority dispatching strategy in conjunction with the chosen investment option to maximize performance improvements.
 
-To see which max_wait duration is best ... (TODO)
+The balanced overall max wait duration for priority strategy seems to just be 0 minutes, as the benefits of increasing it are arguably outweighed by higher queue lengths.  For FIFO 3 minutes seems to give the best trade-off, as it gives lower queue lengths and higher occupancy than 0 and 6 with just a slightly lower average utilization.
